@@ -22,7 +22,7 @@ NbodySim::NbodySim(std::size_t numParticles)
 , FPSNumFrames(0)
 {
     bht.setMaxCapacity(1);
-    bht.setMaxLevel(100000);
+    bht.setMaxLevel(32);
     particles.reserve(numParticles);
     for(auto i=0u;i<numParticles;++i){
         particles.emplace_back(sf::Vector2f(diceForX(engine),diceForY(engine)),diceForMass(engine));
@@ -148,6 +148,10 @@ void NbodySim::update(sf::Time dt) noexcept{
         [&](const Particle& p){
             return (!bounds.contains(p.getPosition())) || (p.getMass() == 0.0);
     }),std::end(particles));
+    if(blackHole && !particles.empty()){
+        particles[0].setColor(sf::Color::Red);
+        particles[0].setMass(mass * 100);
+    }
     sizeText.setString("Particles: " + std::to_string(particles.size()));
     bht.clear();
     for(auto& p:particles){
@@ -155,12 +159,7 @@ void NbodySim::update(sf::Time dt) noexcept{
             bht.insert(&p);
         }
     }
-    bht.parallelComputeMassDistribution();
-//    bht.computeMassDistribution();
-    if(blackHole && !particles.empty()){
-        particles[0].setColor(sf::Color::Red);
-        particles[0].setMass(mass * 100);
-    }
+    bht.computeMassDistribution();
     for(auto& p1:particles){
         p1.setForce(sf::Vector2f(0.f,0.f));
         auto force = bht.calcForce(&p1);
@@ -194,15 +193,20 @@ void NbodySim::render() noexcept{
     win.clear(sf::Color::Black);
     if(!particles.empty()){
         if(m_particleVertices.getVertexCount() != particles.size()){
-            m_particleVertices.create(particles.size());
+            if(!m_particleVertices.create(particles.size())){
+                std::cerr << "Failed to create particle vertex buffer\n";
+                return;
+            }
         }
-        std::vector<sf::Vertex> vertexData;
-        vertexData.reserve(particles.size());
-        for(const auto& p : particles){
-            vertexData.push_back(p);
+        m_particleVertexData.resize(particles.size());
+        for(std::size_t i = 0; i < particles.size(); ++i){
+            m_particleVertexData[i] = particles[i];
         }
-        m_particleVertices.update(vertexData.data());
-        win.draw(m_particleVertices);
+        if(m_particleVertices.update(m_particleVertexData.data())){
+            win.draw(m_particleVertices);
+        }else{
+            std::cerr << "Failed to update particle vertex buffer\n";
+        }
     }
     if(renderQuadtree){
         bht.render(win);

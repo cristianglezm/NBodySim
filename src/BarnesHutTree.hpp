@@ -42,7 +42,6 @@ class BarnesHutTree{
         void setMaxLevel(std::size_t maxLvl);
         inline const std::size_t& getMaxLevel() const noexcept;
         sf::Vector2f calcForce(Particle* p, double G = 6.67e-11) noexcept;
-        void parallelComputeMassDistribution() noexcept;
         void computeMassDistribution() noexcept;
         void setBounds(sf::FloatRect b) noexcept;
         void render(sf::RenderWindow& win) const noexcept;
@@ -58,13 +57,14 @@ class BarnesHutTree{
     private:
         double mass;
         container particles;
+        bool hasParticles;
         sf::FloatRect bounds;
         std::size_t level;
         std::size_t maxLevel;
         std::size_t maxCapacity;
         sf::Vector2f centerOfMass;
         std::array<std::unique_ptr<BarnesHutTree>,4> nodes;
-        static const double Theta;
+        static constexpr double Theta = 0.7;
 };
 
 #endif // BARNES_HUT_TREE_HPP

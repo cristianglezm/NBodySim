@@ -1,0 +1,74 @@
+#include "BarnesHutTree.hpp"
+
+#include <cmath>
+#include <cstdlib>
+
+namespace{
+void require(bool condition){
+    if(!condition){
+        std::abort();
+    }
+}
+
+bool near(double actual, double expected){
+    return std::abs(actual - expected) < 1e-5;
+}
+}
+
+int main(){
+    BarnesHutTree tree(sf::FloatRect({0.f, 0.f}, {100.f, 100.f}));
+    tree.setMaxCapacity(1);
+    tree.setMaxLevel(16);
+    Particle first({10.f, 10.f}, 2.f);
+    Particle second({80.f, 80.f}, 3.f);
+    Particle third({90.f, 90.f}, 4.f);
+    tree.insert(&first);
+    tree.insert(&second);
+    tree.insert(&third);
+    tree.computeMassDistribution();
+
+    require(near(tree.getMass(), 9.0));
+    require(near(tree.getCenterOfMass().x, 620.0 / 9.0));
+    require(near(tree.getCenterOfMass().y, 620.0 / 9.0));
+
+    const auto forceOnFirst = tree.calcForce(&first, 1.0);
+    const double dx = 600.0 / 7.0 - 10.0;
+    const double dy = 600.0 / 7.0 - 10.0;
+    const double distanceSquared = dx * dx + dy * dy;
+    const double softenedDistanceSquared = distanceSquared + 1e-6;
+    const double scale = 1.0 * 2.0 * 7.0
+        / (softenedDistanceSquared * std::sqrt(softenedDistanceSquared));
+    require(near(forceOnFirst.x, dx * scale));
+    require(near(forceOnFirst.y, dy * scale));
+
+    tree.clear();
+    Particle coincidentFirst({20.f, 20.f}, 2.f);
+    Particle coincidentSecond({20.f, 20.f}, 3.f);
+    Particle separatedThird({30.f, 20.f}, 4.f);
+    tree.setMaxLevel(0);
+    tree.insert(&coincidentFirst);
+    tree.insert(&coincidentSecond);
+    tree.insert(&separatedThird);
+    tree.computeMassDistribution();
+
+    require(near(tree.getMass(), 9.0));
+    require(near(tree.getCenterOfMass().x, 220.0 / 9.0));
+    require(near(tree.getCenterOfMass().y, 20.0));
+    const auto forceAtCoincidentPositions = tree.calcForce(&coincidentFirst, 1.0);
+    const double softenedTenSquared = 100.0 + 1e-6;
+    const double directScale = 1.0 * 2.0 * 4.0
+        / (softenedTenSquared * std::sqrt(softenedTenSquared));
+    require(near(forceAtCoincidentPositions.x, 10.0 * directScale));
+    require(near(forceAtCoincidentPositions.y, 0.0));
+
+    BarnesHutTree coincidentTree(sf::FloatRect({0.f, 0.f}, {100.f, 100.f}));
+    Particle duplicateFirst({50.f, 50.f}, 2.f);
+    Particle duplicateSecond({50.f, 50.f}, 3.f);
+    coincidentTree.insert(&duplicateFirst);
+    coincidentTree.insert(&duplicateSecond);
+    coincidentTree.computeMassDistribution();
+    require(near(coincidentTree.getMass(), 5.0));
+    const auto forceBetweenDuplicates = coincidentTree.calcForce(&duplicateFirst, 1.0);
+    require(near(forceBetweenDuplicates.x, 0.0));
+    require(near(forceBetweenDuplicates.y, 0.0));
+}
