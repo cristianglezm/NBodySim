@@ -40,6 +40,11 @@ Particle& Particle::setVelocity(const sf::Vector2f& vel) noexcept{
     this->velocity = vel;
     return *this;
 }
+Particle& Particle::integrate(const sf::Vector2f& acceleration, float dtSeconds) noexcept{
+    velocity += acceleration * dtSeconds;
+    move(velocity * dtSeconds);
+    return *this;
+}
 Particle& Particle::setForce(const sf::Vector2f& f) noexcept{
     force = f;
     return *this;

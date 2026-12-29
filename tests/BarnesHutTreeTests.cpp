@@ -71,4 +71,19 @@ int main(){
     const auto forceBetweenDuplicates = coincidentTree.calcForce(&duplicateFirst, 1.0);
     require(near(forceBetweenDuplicates.x, 0.0));
     require(near(forceBetweenDuplicates.y, 0.0));
+
+    BarnesHutTree movingTree(sf::FloatRect({-10.f, -10.f}, {120.f, 20.f}));
+    movingTree.setMaxCapacity(1);
+    Particle movingParticle({0.f, 0.f}, 50.f);
+    Particle attractingParticle({100.f, 0.f}, 50.f);
+    movingTree.insert(&movingParticle);
+    movingTree.insert(&attractingParticle);
+    movingTree.computeMassDistribution();
+    const auto forceOnMovingParticle = movingTree.calcForce(&movingParticle, 5000.0);
+    const sf::Vector2f acceleration(
+        forceOnMovingParticle.x / movingParticle.getMass(),
+        forceOnMovingParticle.y / movingParticle.getMass());
+    movingParticle.integrate(acceleration, 1.f / 60.f);
+    require(near(movingParticle.getVelocity().x, 25.0 / 60.0));
+    require(near(movingParticle.getPosition().x, 25.0 / 3600.0));
 }
