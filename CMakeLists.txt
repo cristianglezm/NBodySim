@@ -29,7 +29,7 @@ if(NOT SFML_FOUND)
 	FetchContent_Declare(
 		SFML
 		GIT_REPOSITORY https://github.com/SFML/SFML.git
-		GIT_TAG 3.2.0
+		GIT_TAG 3.1.0
 		GIT_SHALLOW TRUE
 	)
 	FetchContent_MakeAvailable(SFML)
