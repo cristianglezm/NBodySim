@@ -26,6 +26,10 @@ add_executable(NBodySim ${NBodySim_SOURCES})
 
 target_include_directories(NBodySim PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
+if(UNIX AND NOT APPLE)
+	set_target_properties(NBodySim PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+endif()
+
 ################################################################################
 ### Dependencies.
 ################################################################################
@@ -82,3 +86,4 @@ endif()
 #################################################################################
 
 install(TARGETS NBodySim RUNTIME DESTINATION bin ARCHIVE DESTINATION bin)
+install(DIRECTORY data/ DESTINATION data)

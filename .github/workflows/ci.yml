@@ -54,3 +54,24 @@ jobs:
         mkdir build && cd build
         cmake -DSFML_ROOT=${GITHUB_WORKSPACE}/SFML/build/install -DCMAKE_INSTALL_PREFIX=$(pwd)/install ..
         make -j4 install
+
+    - name: run tests
+      if: matrix.platform.name == 'LinuxGCC'
+      env:
+        LD_LIBRARY_PATH: ${{ github.workspace }}/SFML/build/install/lib
+      run: ctest --test-dir build --output-on-failure
+
+    - name: package release artifact
+      if: matrix.type.name == 'Release'
+      run: |
+        mkdir -p build/install/lib
+        cp -a SFML/build/install/lib/libsfml-*.so* build/install/lib/
+        tar -czf NBodySim-${{ matrix.platform.name }}-${{ matrix.config.name }}.tar.gz -C build/install .
+
+    - name: upload release artifact
+      if: matrix.type.name == 'Release'
+      uses: actions/upload-artifact@v7
+      with:
+        name: NBodySim-${{ matrix.platform.name }}-${{ matrix.config.name }}
+        path: NBodySim-${{ matrix.platform.name }}-${{ matrix.config.name }}.tar.gz
+        if-no-files-found: error
