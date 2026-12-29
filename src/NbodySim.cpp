@@ -155,13 +155,10 @@ void NbodySim::update(sf::Time dt) noexcept{
     sizeText.setString("Particles: " + std::to_string(particles.size()));
     bht.clear();
     for(auto& p:particles){
-        if(bounds.contains(p.getPosition())){
-            bht.insert(&p);
-        }
+        bht.insert(&p);
     }
     bht.computeMassDistribution();
     for(auto& p1:particles){
-        p1.setForce(sf::Vector2f(0.f,0.f));
         auto force = bht.calcForce(&p1);
         sf::Vector2f acceleration;
         acceleration.x = force.x / p1.getMass();
