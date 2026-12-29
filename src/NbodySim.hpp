@@ -26,6 +26,7 @@
 
 #include "Particle.hpp"
 #include "BarnesHutTree.hpp"
+#include "ParallelFor.hpp"
 
 class NbodySim{
     public:
@@ -48,8 +49,10 @@ class NbodySim{
         sf::Text sizeText;
         sf::Text massText;
         sf::VertexBuffer m_particleVertices;
+        std::size_t m_particleVertexCapacity;
         std::vector<sf::Vertex> m_particleVertexData;
         std::vector<sf::Vector2f> m_accelerations;
+        ParallelFor m_forceWorkers;
         bool fastGen;
         bool renderQuadtree;
         bool blackHole;

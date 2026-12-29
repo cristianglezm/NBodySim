@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.24)
 
 project(NBodySim VERSION 1.0.0 LANGUAGES CXX)
 
+find_package(Threads REQUIRED)
+
 option(NBodySim_BUILD_TESTS "Build NBodySim tests" ON)
 option(NBodySim_FETCH_SFML "Fetch SFML 3 when it is not installed" ON)
 
@@ -44,7 +46,7 @@ set(NBodySim_SOURCES
 
 add_executable(NBodySim ${NBodySim_SOURCES})
 target_include_directories(NBodySim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(NBodySim PRIVATE SFML::Graphics SFML::Window SFML::System)
+target_link_libraries(NBodySim PRIVATE SFML::Graphics SFML::Window SFML::System Threads::Threads)
 
 if(MSVC)
 	target_compile_options(NBodySim PRIVATE /W4)
@@ -65,7 +67,7 @@ if(NBodySim_BUILD_TESTS)
 		src/Particle.cpp
 	)
 	target_include_directories(NBodySimTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-	target_link_libraries(NBodySimTests PRIVATE SFML::Graphics SFML::Window SFML::System)
+	target_link_libraries(NBodySimTests PRIVATE SFML::Graphics SFML::Window SFML::System Threads::Threads)
 	add_test(NAME BarnesHutTreeTests COMMAND NBodySimTests)
 endif()
 
