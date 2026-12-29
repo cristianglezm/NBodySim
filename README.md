@@ -31,10 +31,13 @@ NBodySim requires the following dependencies:
 
 * [SFML](http://sfml-dev.org) 3 or newer
 
-Use CMake to build the project and install.
+Use CMake to configure and build. CMake uses an installed SFML 3 when available,
+otherwise it fetches SFML 3.2.0 automatically. The build needs network access
+when fetching SFML.
 
 ```bash
-mkdir build && cd build
-cmake -DSFML_ROOT=<sfml root> ..
-make -j4
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cmake --install build
 ```
