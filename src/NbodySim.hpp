@@ -48,6 +48,7 @@ class NbodySim{
         sf::Text sizeText;
         sf::Text massText;
         sf::VertexBuffer m_particleVertices;
+        std::vector<sf::Vertex> m_particleVertexData;
         bool fastGen;
         bool renderQuadtree;
         bool blackHole;

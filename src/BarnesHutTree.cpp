@@ -1,17 +1,15 @@
 #include "BarnesHutTree.hpp"
 
 #include <algorithm>
-#include <thread>
-#include <memory>
-#include <mutex>
+#include <cmath>
 
-    const double BarnesHutTree::Theta = 6.5;
     BarnesHutTree::BarnesHutTree(const sf::FloatRect& b)
     : mass(0.0)
     , particles()
+    , hasParticles(false)
     , bounds(b)
     , level(0)
-    , maxLevel(15000)
+    , maxLevel(32)
     , maxCapacity(1)
     , centerOfMass()
     , nodes(){
@@ -20,6 +18,7 @@
         }
     }
     void BarnesHutTree::insert(Particle* p) noexcept{
+        hasParticles = true;
         if(isSplit()){
             int index = getNodeIndex(p);
             if(index != -1 ){
@@ -68,11 +67,18 @@
         return (nodes[0] != nullptr);
     }
     void BarnesHutTree::clear() noexcept{
+        if(!hasParticles){
+            return;
+        }
         particles.clear();
+        hasParticles = false;
+        mass = 0.0;
+        centerOfMass = sf::Vector2f();
         if(isSplit()){
             for(auto i=0u;i<nodes.size();++i) {
-                nodes[i]->clear();
-                nodes[i] = nullptr;
+                if(nodes[i]->hasParticles){
+                    nodes[i]->clear();
+                }
             }
         }
     }
@@ -99,74 +105,79 @@
         return maxLevel;
     }
     sf::Vector2f BarnesHutTree::calcForce(Particle* p, double G) noexcept{
-        sf::Vector2f f;
-        if(particles.size() == 1){
-            if(p!=particles[0]){
-                auto dist = distance(*p,*particles[0]);
-                if(dist > 0){
-                    auto dx = particles[0]->getPosition().x - p->getPosition().x;
-                    auto dy = particles[0]->getPosition().y - p->getPosition().y;
-                    auto fnet = force(*p,*particles[0],G);
-                    f = p->getForce();
-                    f.x += fnet * dx / dist;
-                    f.y += fnet * dy / dist;
+        sf::Vector2f result;
+        if(!hasParticles || mass == 0.0){
+            return result;
+        }
+        constexpr double softening = 0.001;
+        const auto addForce = [&](double sourceMass, const sf::Vector2f& sourcePosition){
+            const double dx = sourcePosition.x - p->getPosition().x;
+            const double dy = sourcePosition.y - p->getPosition().y;
+            const double distanceSquared = dx * dx + dy * dy;
+            if(distanceSquared == 0.0){
+                return sf::Vector2f();
+            }
+            const double softenedDistanceSquared = distanceSquared + softening * softening;
+            const double scale = G * p->getMass() * sourceMass
+                / (softenedDistanceSquared * std::sqrt(softenedDistanceSquared));
+            return sf::Vector2f(
+                static_cast<float>(dx * scale),
+                static_cast<float>(dy * scale));
+        };
+
+        if(!isSplit()){
+            for(const auto* particle : particles){
+                if(particle != p){
+                    result += addForce(particle->getMass(), particle->getPosition());
                 }
             }
-        }else if(isSplit()){
-            auto tmp = Particle(centerOfMass,mass);
-            auto r = distance(*p,tmp);
-            auto d = bounds.size.y;
-            if((d/r) <= Theta){
-                    auto dx = centerOfMass.x - p->getPosition().x;
-                    auto dy = centerOfMass.y - p->getPosition().y;
-                    auto fnet = force(*p,tmp,G);
-                    f = p->getForce();
-                    f.x += fnet * dx / r;
-                    f.y += fnet * dy / r;
+        }else{
+            const double dx = centerOfMass.x - p->getPosition().x;
+            const double dy = centerOfMass.y - p->getPosition().y;
+            const double distanceSquared = dx * dx + dy * dy;
+            const double cellSize = std::max(bounds.size.x, bounds.size.y);
+            const bool containsTarget = bounds.contains(p->getPosition());
+            if(particles.empty() && !containsTarget && distanceSquared > 0.0
+                && cellSize * cellSize < Theta * Theta * distanceSquared){
+                result += addForce(mass, centerOfMass);
             }else{
-                f = p->getForce();
+                for(const auto* particle : particles){
+                    if(particle != p){
+                        result += addForce(particle->getMass(), particle->getPosition());
+                    }
+                }
                 for(auto i=0u;i<nodes.size();++i){
-                    f += nodes[i]->calcForce(p,G);
+                    result += nodes[i]->calcForce(p,G);
                 }
             }
         }
-        return f;
-    }
-    void BarnesHutTree::parallelComputeMassDistribution() noexcept{
-        std::vector<std::thread> threads;
-        centerOfMass = sf::Vector2f();
-        mass = 0.0;
-        if(isSplit()){
-            auto size = 3u;
-            for(auto i=0u;i<size;++i){
-                threads.emplace_back([=](std::array<std::unique_ptr<BarnesHutTree>,4>& nodes){
-                    nodes[i]->computeMassDistribution();
-                },std::ref(nodes));
-            }
-            nodes[3]->computeMassDistribution();
-            for(auto i=0u;i<size;++i){
-                threads[i].join();
-            }
-            for(const auto& n:nodes){
-                mass += n->getMass();
-                centerOfMass += n->getCenterOfMass() * static_cast<float>(n->getMass());
-            }
-            centerOfMass /= static_cast<float>(mass);
-        }
+        return result;
     }
     void BarnesHutTree::computeMassDistribution() noexcept{
+        if(!hasParticles){
+            return;
+        }
         centerOfMass = sf::Vector2f();
         mass = 0.0;
-        if(particles.size() == 1){
-            centerOfMass = particles[0]->getPosition();
-            mass = particles[0]->getMass();
-        }else if(isSplit()){
+        double weightedX = 0.0;
+        double weightedY = 0.0;
+        for(const auto* particle : particles){
+            mass += particle->getMass();
+            weightedX += particle->getPosition().x * particle->getMass();
+            weightedY += particle->getPosition().y * particle->getMass();
+        }
+        if(isSplit()){
             for(auto i=0u;i<nodes.size();++i){
                 nodes[i]->computeMassDistribution();
                 mass += nodes[i]->getMass();
-                centerOfMass += nodes[i]->getCenterOfMass() * static_cast<float>(nodes[i]->getMass());
+                weightedX += nodes[i]->getCenterOfMass().x * nodes[i]->getMass();
+                weightedY += nodes[i]->getCenterOfMass().y * nodes[i]->getMass();
             }
-            centerOfMass /= static_cast<float>(mass);
+        }
+        if(mass != 0.0){
+            centerOfMass = sf::Vector2f(
+                static_cast<float>(weightedX / mass),
+                static_cast<float>(weightedY / mass));
         }
     }
     void BarnesHutTree::setBounds(sf::FloatRect b) noexcept{
@@ -199,7 +210,9 @@
         win.draw(boundsShape);
         if(isSplit()){
             for(auto i=0u;i<nodes.size();++i){
-                nodes[i]->render(win);
+                if(nodes[i]->getMass() != 0.0){
+                    nodes[i]->render(win);
+                }
             }
         }
     }
@@ -212,9 +225,10 @@
     BarnesHutTree::BarnesHutTree(std::size_t lvl, const sf::FloatRect& b)
     : mass(0.0)
     , particles()
+    , hasParticles(false)
     , bounds(b)
     , level(lvl)
-    , maxLevel(15000)
+    , maxLevel(32)
     , maxCapacity(1)
     , centerOfMass()
     , nodes(){
@@ -237,26 +251,18 @@
         }
     }
     int BarnesHutTree::getNodeIndex(Particle* p) const noexcept{
-        int index = -1;
-        float subWidth = bounds.size.x / 2.f;
-        float subHeight = bounds.size.y / 2.f;
-        float x = bounds.position.x;
-        float y = bounds.position.y;
-        sf::FloatRect rightTop({x + subWidth,y},{subWidth,subHeight});
-        sf::FloatRect leftTop({x,y},{subWidth,subHeight});
-        sf::FloatRect leftBottom({x,y+subHeight},{subWidth,subHeight});
-        sf::FloatRect rightBottom({x+subWidth,y+subHeight},{subWidth,subHeight});
-
-        if(rightTop.contains(p->getPosition())){
-            index = 0;
-        }else if(leftTop.contains(p->getPosition())){
-            index = 1;
-        }else if(leftBottom.contains(p->getPosition())){
-            index = 2;
-        }else if(rightBottom.contains(p->getPosition())){
-            index = 3;
+        const auto position = p->getPosition();
+        if(!bounds.contains(position)){
+            return -1;
         }
-        return index;
+        const float middleX = bounds.position.x + bounds.size.x / 2.f;
+        const float middleY = bounds.position.y + bounds.size.y / 2.f;
+        const bool right = position.x >= middleX;
+        const bool bottom = position.y >= middleY;
+        if(bottom){
+            return right ? 3 : 2;
+        }
+        return right ? 0 : 1;
     }
     BarnesHutTree& BarnesHutTree::operator[](const std::size_t index) noexcept{
         return *nodes[index].get();

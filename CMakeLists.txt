@@ -18,6 +18,8 @@ endif(BUILD_STATIC)
 
 project(NBodySim)
 
+include(CTest)
+
 FILE(GLOB_RECURSE NBodySim_SOURCES "src/*.cpp" "src/*.hpp")
 
 add_executable(NBodySim ${NBodySim_SOURCES})
@@ -33,6 +35,13 @@ find_package(SFML 3 COMPONENTS Graphics Window System REQUIRED)
 if(SFML_FOUND)
 	target_link_libraries(NBodySim PRIVATE SFML::Graphics SFML::Window SFML::System)
 endif(SFML_FOUND)
+
+if(BUILD_TESTING)
+	add_executable(NBodySimTests tests/BarnesHutTreeTests.cpp src/BarnesHutTree.cpp src/Particle.cpp)
+	target_include_directories(NBodySimTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+	target_link_libraries(NBodySimTests PRIVATE SFML::Graphics SFML::Window SFML::System)
+	add_test(NAME BarnesHutTreeTests COMMAND NBodySimTests)
+endif()
 
 if(WIN32)
 	FILE(GLOB_RECURSE SFML_DEBUG_DLLS "${SFML_ROOT}/bin/sfml-*-d-3.dll")
