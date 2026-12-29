@@ -3,7 +3,8 @@
 
 namespace{
 // Positions are pixels and masses are simulation units, not SI units.
-constexpr double SimulationGravitationalConstant = 5000.0;
+constexpr double SimulationGravitationalConstant = 50.0;
+constexpr double SimulationSoftening = 20.0;
 }
 
 NbodySim::NbodySim(std::size_t numParticles)
@@ -163,12 +164,22 @@ void NbodySim::update(sf::Time dt) noexcept{
         bht.insert(&p);
     }
     bht.computeMassDistribution();
-    for(auto& p1:particles){
-        auto netForce = bht.calcForce(&p1, SimulationGravitationalConstant);
+    m_accelerations.clear();
+    m_accelerations.reserve(particles.size());
+    for(auto& particle : particles){
+        const auto netForce = bht.calcForce(
+            &particle, SimulationGravitationalConstant, SimulationSoftening);
         sf::Vector2f acceleration;
-        acceleration.x = netForce.x / p1.getMass();
-        acceleration.y = netForce.y / p1.getMass();
-        p1.integrate(acceleration, dt.asSeconds());
+        acceleration.x = netForce.x / particle.getMass();
+        acceleration.y = netForce.y / particle.getMass();
+        m_accelerations.push_back(acceleration);
+    }
+    const float dtSeconds = dt.asSeconds();
+    for(std::size_t i = 0; i < particles.size(); ++i){
+        if(blackHole && i == 0){
+            continue;
+        }
+        particles[i].integrate(m_accelerations[i], dtSeconds);
     }
 }
 void NbodySim::updateFPS(sf::Time dt) noexcept{
