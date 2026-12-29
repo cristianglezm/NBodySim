@@ -1,6 +1,11 @@
 #include "NbodySim.hpp"
 #include <iostream>
 
+namespace{
+// Positions are pixels and masses are simulation units, not SI units.
+constexpr double SimulationGravitationalConstant = 5000.0;
+}
+
 NbodySim::NbodySim(std::size_t numParticles)
 : win(sf::VideoMode({1290,720}), "NBodySim", sf::Style::Close)
 , bounds({0.f, 0.f}, {1290.f, 720.f})
@@ -159,15 +164,11 @@ void NbodySim::update(sf::Time dt) noexcept{
     }
     bht.computeMassDistribution();
     for(auto& p1:particles){
-        auto force = bht.calcForce(&p1);
+        auto netForce = bht.calcForce(&p1, SimulationGravitationalConstant);
         sf::Vector2f acceleration;
-        acceleration.x = force.x / p1.getMass();
-        acceleration.y = force.y / p1.getMass();
-        sf::Vector2f velocity = p1.getVelocity();
-        velocity.x += acceleration.x * dt.asMicroseconds();
-        velocity.y += acceleration.y * dt.asMicroseconds();
-        p1.setVelocity(velocity);
-        p1.move(velocity);
+        acceleration.x = netForce.x / p1.getMass();
+        acceleration.y = netForce.y / p1.getMass();
+        p1.integrate(acceleration, dt.asSeconds());
     }
 }
 void NbodySim::updateFPS(sf::Time dt) noexcept{

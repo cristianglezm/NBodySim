@@ -40,6 +40,7 @@ class Particle : public sf::Vertex{
         Particle& addMass(double amount) noexcept;
         Particle& setVelocity(const sf::Vector2f& vel) noexcept;
         inline const sf::Vector2f& getVelocity() const noexcept{ return velocity; }
+        Particle& integrate(const sf::Vector2f& acceleration, float dtSeconds) noexcept;
         Particle& setForce(const sf::Vector2f& f) noexcept;
         inline const sf::Vector2f& getForce() const noexcept{ return force; }
         Particle& move(const sf::Vector2f& amount) noexcept;
