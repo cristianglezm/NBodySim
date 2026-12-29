@@ -18,6 +18,7 @@ NbodySim::NbodySim(std::size_t numParticles)
 , sizeText(FPSFont, "Particles: " + std::to_string(numParticles), 25u)
 , massText(FPSFont, "Mass: " + std::to_string(mass), 25u)
 , m_particleVertices(sf::VertexBuffer::Usage::Stream)
+, m_particleVertexCapacity(0)
 , fastGen(false)
 , renderQuadtree(false)
 , blackHole(true)
@@ -164,16 +165,16 @@ void NbodySim::update(sf::Time dt) noexcept{
         bht.insert(&p);
     }
     bht.computeMassDistribution();
-    m_accelerations.clear();
-    m_accelerations.reserve(particles.size());
-    for(auto& particle : particles){
+    m_accelerations.resize(particles.size());
+    m_forceWorkers.run(particles.size(), [&](std::size_t i) noexcept{
+        auto& particle = particles[i];
         const auto netForce = bht.calcForce(
             &particle, SimulationGravitationalConstant, SimulationSoftening);
-        sf::Vector2f acceleration;
-        acceleration.x = netForce.x / particle.getMass();
-        acceleration.y = netForce.y / particle.getMass();
-        m_accelerations.push_back(acceleration);
-    }
+        m_accelerations[i] = {
+            static_cast<float>(netForce.x / particle.getMass()),
+            static_cast<float>(netForce.y / particle.getMass())
+        };
+    });
     const float dtSeconds = dt.asSeconds();
     for(std::size_t i = 0; i < particles.size(); ++i){
         if(blackHole && i == 0){
@@ -201,18 +202,22 @@ void NbodySim::updateFPS(sf::Time dt) noexcept{
 void NbodySim::render() noexcept{
     win.clear(sf::Color::Black);
     if(!particles.empty()){
-        if(m_particleVertices.getVertexCount() != particles.size()){
-            if(!m_particleVertices.create(particles.size())){
+        if(m_particleVertexCapacity < particles.size()){
+            const auto newCapacity = std::max(
+                particles.size(),
+                m_particleVertexCapacity == 0 ? std::size_t(256) : m_particleVertexCapacity * 2);
+            if(!m_particleVertices.create(newCapacity)){
                 std::cerr << "Failed to create particle vertex buffer\n";
                 return;
             }
+            m_particleVertexCapacity = newCapacity;
         }
         m_particleVertexData.resize(particles.size());
         for(std::size_t i = 0; i < particles.size(); ++i){
             m_particleVertexData[i] = particles[i];
         }
-        if(m_particleVertices.update(m_particleVertexData.data())){
-            win.draw(m_particleVertices);
+        if(m_particleVertices.update(m_particleVertexData.data(), m_particleVertexData.size(), 0)){
+            win.draw(m_particleVertices, 0, particles.size());
         }else{
             std::cerr << "Failed to update particle vertex buffer\n";
         }

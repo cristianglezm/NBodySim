@@ -1,4 +1,5 @@
 #include "BarnesHutTree.hpp"
+#include "ParallelFor.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -136,4 +137,42 @@ int main(){
         / (outsideDistanceSquared * std::sqrt(outsideDistanceSquared));
     require(near(forceOnOutsideParticle.x, expectedOutsideForce));
     require(near(forceOnOutsideParticle.y, 0.0));
+
+    ParallelFor parallelFor;
+    std::vector<std::size_t> parallelResults(10000);
+    std::vector<std::size_t> sequentialResults(10000);
+    for(std::size_t i = 0; i < sequentialResults.size(); ++i){
+        sequentialResults[i] = i * i;
+    }
+    parallelFor.run(parallelResults.size(), [&](std::size_t i) noexcept{
+        parallelResults[i] = i * i;
+    });
+    require(parallelResults == sequentialResults);
+
+    BarnesHutTree tenKTree(sf::FloatRect({0.f, 0.f}, {100.f, 100.f}));
+    tenKTree.setMaxCapacity(1);
+    std::vector<Particle> tenKParticles;
+    tenKParticles.reserve(10000);
+    for(std::size_t i = 0; i < 10000; ++i){
+        const auto x = 5.f + static_cast<float>(i % 100) * 0.9f;
+        const auto y = 5.f + static_cast<float>(i / 100) * 0.9f;
+        tenKParticles.emplace_back(sf::Vector2f(x, y), 10.f);
+    }
+    for(auto& particle : tenKParticles){
+        tenKTree.insert(&particle);
+    }
+    tenKTree.computeMassDistribution();
+
+    std::vector<sf::Vector2f> sequentialForces(tenKParticles.size());
+    std::vector<sf::Vector2f> parallelForces(tenKParticles.size());
+    for(std::size_t i = 0; i < tenKParticles.size(); ++i){
+        sequentialForces[i] = tenKTree.calcForce(&tenKParticles[i], 50.0, 20.0);
+    }
+    parallelFor.run(tenKParticles.size(), [&](std::size_t i) noexcept{
+        parallelForces[i] = tenKTree.calcForce(&tenKParticles[i], 50.0, 20.0);
+    });
+    for(std::size_t i = 0; i < tenKParticles.size(); ++i){
+        require(near(parallelForces[i].x, sequentialForces[i].x));
+        require(near(parallelForces[i].y, sequentialForces[i].y));
+    }
 }

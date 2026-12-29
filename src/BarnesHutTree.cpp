@@ -108,7 +108,7 @@
     const std::size_t& BarnesHutTree::getMaxLevel() const noexcept{
         return maxLevel;
     }
-    sf::Vector2f BarnesHutTree::calcForce(Particle* p, double G, double softening) noexcept{
+    sf::Vector2f BarnesHutTree::calcForce(const Particle* p, double G, double softening) const noexcept{
         sf::Vector2f result;
         if(!hasParticles || mass == 0.0){
             return result;

@@ -17,6 +17,8 @@ Keys:
 
 The simulation uses pixel positions and a softened gravity model tuned for visualization, rather than SI units. Particle forces are computed from the same frame state before any positions are advanced.
 
+Force calculations for larger particle sets use a bounded persistent worker pool. Particle rendering uses one streaming vertex buffer that grows geometrically and updates only the active vertex range.
+
 [![video](https://img.youtube.com/vi/AnCReCPR28o/maxresdefault.jpg)](https://youtu.be/AnCReCPR28o)
 
 ## Building ##
