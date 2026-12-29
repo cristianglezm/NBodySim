@@ -1,17 +1,22 @@
 #include "BarnesHutTree.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iostream>
 
 namespace{
-void require(bool condition){
+void requireImpl(bool condition, const char* expression, int line){
     if(!condition){
+        std::cerr << "Requirement failed at line " << line << ": " << expression << '\n';
         std::abort();
     }
 }
 
+#define require(condition) requireImpl((condition), #condition, __LINE__)
+
 bool near(double actual, double expected){
-    return std::abs(actual - expected) < 1e-5;
+    return std::abs(actual - expected) <= 1e-5 * std::max(1.0, std::abs(expected));
 }
 }
 
@@ -102,4 +107,33 @@ int main(){
     require(std::isfinite(softenedForce.y));
     require(near(softenedForce.x, expectedSoftenedForce));
     require(softenedForce.y == 0.0f);
+
+    BarnesHutTree collapsedTree(sf::FloatRect({0.f, 0.f}, {100.f, 100.f}));
+    collapsedTree.setMaxCapacity(1);
+    std::vector<Particle> collapsedParticles;
+    collapsedParticles.reserve(5000);
+    for(std::size_t i = 0; i < 5000; ++i){
+        collapsedParticles.emplace_back(sf::Vector2f(50.f, 50.f), 10.f);
+    }
+    Particle outsideCluster({60.f, 50.f}, 10.f);
+    for(auto& particle : collapsedParticles){
+        collapsedTree.insert(&particle);
+    }
+    collapsedTree.insert(&outsideCluster);
+    collapsedTree.computeMassDistribution();
+
+    const double outsideDistanceSquared = 101.0;
+    const double clusterForce = 1000.0
+        / (outsideDistanceSquared * std::sqrt(outsideDistanceSquared));
+    for(auto& particle : collapsedParticles){
+        const auto netForce = collapsedTree.calcForce(&particle, 1.0, 1.0);
+        require(near(netForce.x, clusterForce));
+        require(near(netForce.y, 0.0));
+    }
+
+    const auto forceOnOutsideParticle = collapsedTree.calcForce(&outsideCluster, 1.0, 1.0);
+    const double expectedOutsideForce = -10.0 * 50000.0 * 10.0
+        / (outsideDistanceSquared * std::sqrt(outsideDistanceSquared));
+    require(near(forceOnOutsideParticle.x, expectedOutsideForce));
+    require(near(forceOnOutsideParticle.y, 0.0));
 }

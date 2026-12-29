@@ -7,6 +7,8 @@
     : mass(0.0)
     , particles()
     , hasParticles(false)
+    , weightedPositionX(0.0)
+    , weightedPositionY(0.0)
     , bounds(b)
     , level(0)
     , maxLevel(32)
@@ -73,6 +75,8 @@
         particles.clear();
         hasParticles = false;
         mass = 0.0;
+        weightedPositionX = 0.0;
+        weightedPositionY = 0.0;
         centerOfMass = sf::Vector2f();
         if(isSplit()){
             for(auto i=0u;i<nodes.size();++i) {
@@ -125,9 +129,28 @@
         };
 
         if(!isSplit()){
-            for(const auto* particle : particles){
-                if(particle != p){
-                    result += addForce(particle->getMass(), particle->getPosition());
+            constexpr std::size_t DenseLeafThreshold = 8;
+            if(particles.size() > DenseLeafThreshold){
+                // Deep leaves can hold coincident particles; keep their traversal constant-time.
+                double sourceMass = mass;
+                double sourceX = weightedPositionX;
+                double sourceY = weightedPositionY;
+                if(bounds.contains(p->getPosition())){
+                    sourceMass -= p->getMass();
+                    sourceX -= p->getPosition().x * p->getMass();
+                    sourceY -= p->getPosition().y * p->getMass();
+                }
+                if(sourceMass > 0.0){
+                    const sf::Vector2f sourceCenter(
+                        static_cast<float>(sourceX / sourceMass),
+                        static_cast<float>(sourceY / sourceMass));
+                    result += addForce(sourceMass, sourceCenter);
+                }
+            }else{
+                for(const auto* particle : particles){
+                    if(particle != p){
+                        result += addForce(particle->getMass(), particle->getPosition());
+                    }
                 }
             }
         }else{
@@ -158,25 +181,25 @@
         }
         centerOfMass = sf::Vector2f();
         mass = 0.0;
-        double weightedX = 0.0;
-        double weightedY = 0.0;
+        weightedPositionX = 0.0;
+        weightedPositionY = 0.0;
         for(const auto* particle : particles){
             mass += particle->getMass();
-            weightedX += particle->getPosition().x * particle->getMass();
-            weightedY += particle->getPosition().y * particle->getMass();
+            weightedPositionX += particle->getPosition().x * particle->getMass();
+            weightedPositionY += particle->getPosition().y * particle->getMass();
         }
         if(isSplit()){
             for(auto i=0u;i<nodes.size();++i){
                 nodes[i]->computeMassDistribution();
                 mass += nodes[i]->getMass();
-                weightedX += nodes[i]->getCenterOfMass().x * nodes[i]->getMass();
-                weightedY += nodes[i]->getCenterOfMass().y * nodes[i]->getMass();
+                weightedPositionX += nodes[i]->weightedPositionX;
+                weightedPositionY += nodes[i]->weightedPositionY;
             }
         }
         if(mass != 0.0){
             centerOfMass = sf::Vector2f(
-                static_cast<float>(weightedX / mass),
-                static_cast<float>(weightedY / mass));
+                static_cast<float>(weightedPositionX / mass),
+                static_cast<float>(weightedPositionY / mass));
         }
     }
     void BarnesHutTree::setBounds(sf::FloatRect b) noexcept{
@@ -225,6 +248,8 @@
     : mass(0.0)
     , particles()
     , hasParticles(false)
+    , weightedPositionX(0.0)
+    , weightedPositionY(0.0)
     , bounds(b)
     , level(lvl)
     , maxLevel(32)
