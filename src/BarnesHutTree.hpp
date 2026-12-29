@@ -41,7 +41,7 @@ class BarnesHutTree{
         inline const std::size_t& getMaxCapacity() const noexcept;
         void setMaxLevel(std::size_t maxLvl);
         inline const std::size_t& getMaxLevel() const noexcept;
-        sf::Vector2f calcForce(Particle* p, double G = 6.67e-11) noexcept;
+        sf::Vector2f calcForce(Particle* p, double G = 6.67e-11, double softening = 0.001) noexcept;
         void computeMassDistribution() noexcept;
         void setBounds(sf::FloatRect b) noexcept;
         void render(sf::RenderWindow& win) const noexcept;

@@ -86,4 +86,20 @@ int main(){
     movingParticle.integrate(acceleration, 1.f / 60.f);
     require(near(movingParticle.getVelocity().x, 25.0 / 60.0));
     require(near(movingParticle.getPosition().x, 25.0 / 3600.0));
+
+    BarnesHutTree softenedTree(sf::FloatRect({0.f, 0.f}, {100.f, 100.f}));
+    softenedTree.setMaxCapacity(1);
+    Particle closeFirst({40.f, 50.f}, 50.f);
+    Particle closeSecond({41.f, 50.f}, 50.f);
+    softenedTree.insert(&closeFirst);
+    softenedTree.insert(&closeSecond);
+    softenedTree.computeMassDistribution();
+    const auto softenedForce = softenedTree.calcForce(&closeFirst, 50.0, 20.0);
+    const double closeDistanceSquared = 401.0;
+    const double expectedSoftenedForce = 50.0 * 50.0 * 50.0
+        / (closeDistanceSquared * std::sqrt(closeDistanceSquared));
+    require(std::isfinite(softenedForce.x));
+    require(std::isfinite(softenedForce.y));
+    require(near(softenedForce.x, expectedSoftenedForce));
+    require(softenedForce.y == 0.0f);
 }

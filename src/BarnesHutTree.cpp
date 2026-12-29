@@ -104,12 +104,11 @@
     const std::size_t& BarnesHutTree::getMaxLevel() const noexcept{
         return maxLevel;
     }
-    sf::Vector2f BarnesHutTree::calcForce(Particle* p, double G) noexcept{
+    sf::Vector2f BarnesHutTree::calcForce(Particle* p, double G, double softening) noexcept{
         sf::Vector2f result;
         if(!hasParticles || mass == 0.0){
             return result;
         }
-        constexpr double softening = 0.001;
         const auto addForce = [&](double sourceMass, const sf::Vector2f& sourcePosition){
             const double dx = sourcePosition.x - p->getPosition().x;
             const double dy = sourcePosition.y - p->getPosition().y;
@@ -147,7 +146,7 @@
                     }
                 }
                 for(auto i=0u;i<nodes.size();++i){
-                    result += nodes[i]->calcForce(p,G);
+                    result += nodes[i]->calcForce(p,G,softening);
                 }
             }
         }

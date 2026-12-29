@@ -8,12 +8,14 @@ Keys:
 
 * F -> Fast generation press left mouse button to add bodies.
 * T -> To see the Barnes-Hut regions.
-* B -> To add a body fixed to its position with a mass 100 times current mass.
+* B -> Toggle a fixed red body with a mass 100 times current mass.
 * Left Shift -> Increases mass.
 * Left Control -> Decreases mass.
 * Arrow Keys -> Move the camera.
 * \+ key -> Zoom in.
 * \- key -> Zoom out.
+
+The simulation uses pixel positions and a softened gravity model tuned for visualization, rather than SI units. Particle forces are computed from the same frame state before any positions are advanced.
 
 [![video](https://img.youtube.com/vi/AnCReCPR28o/maxresdefault.jpg)](https://youtu.be/AnCReCPR28o)
 
