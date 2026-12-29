@@ -58,6 +58,8 @@ class BarnesHutTree{
         double mass;
         container particles;
         bool hasParticles;
+        double weightedPositionX;
+        double weightedPositionY;
         sf::FloatRect bounds;
         std::size_t level;
         std::size_t maxLevel;
